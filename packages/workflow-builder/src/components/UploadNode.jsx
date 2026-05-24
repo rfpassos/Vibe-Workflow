@@ -48,41 +48,32 @@ const UploadNode = ({ id, data, formValues, setFormValues, selectedModel, loadin
     };
 
     setUploading(true);
-    axios.get("/api/app/get_file_upload_url", {
-      params: { filename: file.name }
+    const formData = new FormData();
+    formData.append("file", file);
+
+    axios.post("/api/app/proxy_upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+      onUploadProgress: (progressEvent) => {
+        const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+        setUploadProgress(percentCompleted);
+      }
     })
     .then((response) => {
-      const { url, fields } = response.data;
+      const { uploadedUrl } = response.data;
+      setFormValues(prev => ({ ...prev, [type]: uploadedUrl }));
 
-      const formData = new FormData();
-      Object.entries(fields).forEach(([key, value]) => {
-        formData.append(key, value);
-      });
-      formData.append("file", file);
-      axios.post(url, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-        onUploadProgress: (progressEvent) => {
-          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-          setUploadProgress(percentCompleted);
-        }
-      })
-      .then(() => {
-        const prefix = "https://cdn.muapi.ai/";
-        const uploadedUrl = prefix + fields.key;
-        setFormValues(prev => ({ ...prev, [type]: uploadedUrl }));
-
-        setTimeout(() => {
-          setUploading(false);
-          setUploadProgress(0);
-        }, 500);
-      })
+      setTimeout(() => {
+        setUploading(false);
+        setUploadProgress(0);
+      }, 500);
     })
     .catch((error) => {
       console.error("Upload failed", error);
-      toast.error("Upload failed.", error?.response?.data);
+      const errMsg = error?.response?.data?.detail || "Falha ao realizar upload pelo proxy de desenvolvimento.";
+      toast.error(errMsg);
       setUploading(false);
       setUploadProgress(0);
-    })  
+    });
   };
 
   const handleDragOver = (e) => {
@@ -149,19 +140,24 @@ const UploadNode = ({ id, data, formValues, setFormValues, selectedModel, loadin
       };
       img.src = resultUrl;
       
-      fetch(resultUrl, { method: 'HEAD' })
-        .then(res => {
-          const size = res.headers.get('content-length');
-          if (size) {
-            const sizeInMB = (parseInt(size) / (1024 * 1024)).toFixed(2);
-            setImageMetadata(prev => ({ ...prev, size: sizeInMB + ' MB' }));
-          } else {
+      const isExternal = resultUrl.startsWith("http") && !resultUrl.includes("localhost") && !resultUrl.includes("127.0.0.1");
+      if (!isExternal) {
+        fetch(resultUrl, { method: 'HEAD' })
+          .then(res => {
+            const size = res.headers.get('content-length');
+            if (size) {
+              const sizeInMB = (parseInt(size) / (1024 * 1024)).toFixed(2);
+              setImageMetadata(prev => ({ ...prev, size: sizeInMB + ' MB' }));
+            } else {
+              setImageMetadata(prev => ({ ...prev, size: null }));
+            }
+          })
+          .catch(() => {
             setImageMetadata(prev => ({ ...prev, size: null }));
-          }
-        })
-        .catch(() => {
-          setImageMetadata(prev => ({ ...prev, size: null }));
-        });
+          });
+      } else {
+        setImageMetadata(prev => ({ ...prev, size: null }));
+      }
     } else if (acceptType === "image") {
       setImageMetadata({ width: 0, height: 0, size: null });
     }

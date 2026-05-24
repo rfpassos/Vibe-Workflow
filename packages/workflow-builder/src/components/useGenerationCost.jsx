@@ -23,7 +23,7 @@ export const useGenerationCost = (selectedModel, formValues) => {
         setIsRefreshingCost(false);
       })
       .catch((error) => {
-        console.error("Error fetching cost:", error);
+        console.warn("Error fetching cost:", error);
         setGenerationCost(null);
         setIsRefreshingCost(false);
       });

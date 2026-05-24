@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import WorkflowBuilderClient from "./WorkflowBuilderClient";
 
 async function fetchWorkflowData(id, cookieHeader) {
-  const baseUrl = "http://127.0.0.1:8000/api/workflow";
+  const baseUrl = "http://127.0.0.1:8001/api/workflow";
   try {
     const [workflowRes, schemasRes] = await Promise.all([
       fetch(`${baseUrl}/get-workflow-def/${id}`, {

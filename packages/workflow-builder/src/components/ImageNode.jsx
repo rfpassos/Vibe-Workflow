@@ -418,19 +418,24 @@ const ImageGeneration = ({ id, data, selected }) => {
       };
       img.src = currentOutput;
       
-      fetch(currentOutput, { method: 'HEAD' })
-        .then(res => {
-          const size = res.headers.get('content-length');
-          if (size) {
-            const sizeInMB = (parseInt(size) / (1024 * 1024)).toFixed(2);
-            setImageMetadata(prev => ({ ...prev, size: sizeInMB + ' MB' }));
-          } else {
+      const isExternal = currentOutput.startsWith("http") && !currentOutput.includes("localhost") && !currentOutput.includes("127.0.0.1");
+      if (!isExternal) {
+        fetch(currentOutput, { method: 'HEAD' })
+          .then(res => {
+            const size = res.headers.get('content-length');
+            if (size) {
+              const sizeInMB = (parseInt(size) / (1024 * 1024)).toFixed(2);
+              setImageMetadata(prev => ({ ...prev, size: sizeInMB + ' MB' }));
+            } else {
+              setImageMetadata(prev => ({ ...prev, size: null }));
+            }
+          })
+          .catch(() => {
             setImageMetadata(prev => ({ ...prev, size: null }));
-          }
-        })
-        .catch(() => {
-          setImageMetadata(prev => ({ ...prev, size: null }));
-        });
+          });
+      } else {
+        setImageMetadata(prev => ({ ...prev, size: null }));
+      }
     } else {
       setImageMetadata({ width: 0, height: 0, size: null });
     }

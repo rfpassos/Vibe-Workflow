@@ -13,6 +13,10 @@ import { toast } from "react-hot-toast";
 import { HiOutlineArrowRight } from "react-icons/hi2";
 import { useRouter } from "next/navigation";
 
+if (typeof window !== "undefined") {
+  axios.defaults.baseURL = `http://${window.location.hostname}:8001`;
+}
+
 const WorkflowListingClient = ({ initialWorkflowList }) => {
   const router = useRouter();
 

@@ -62,46 +62,38 @@ const RenderField = ({ fieldName, meta, idx, formValues, setFormValues, handleCh
     };
 
     setUploading(true);
-    axios.get("/api/app/get_file_upload_url", {
-      params: { filename: file.name }
+    const formData = new FormData();
+    formData.append("file", file);
+
+    axios.post("/api/app/proxy_upload", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+      onUploadProgress: (progressEvent) => {
+        const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+        setUploadProgress(percentCompleted);
+      }
     })
     .then((response) => {
-      const { url, fields } = response.data;
+      const { uploadedUrl } = response.data;
+      setFormValues((prev) => { 
+        const current = prev[field];
+        const updatedValue = fieldSchema.type === 'array'
+          ? [...(current || []), uploadedUrl]
+          : uploadedUrl
 
-      const formData = new FormData();
-      Object.entries(fields).forEach(([key, value]) => {
-        formData.append(key, value);
+          return { ...prev, [field]: updatedValue };
       });
-      formData.append("file", file);
-      axios.post(url, formData, {
-        headers: { "Content-Type": "multipart/form-data" },
-        onUploadProgress: (progressEvent) => {
-          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
-          setUploadProgress(percentCompleted);
-        }
-      })
-      .then(() => {
-        const uploadedUrl = `https://cdn.muapi.ai/${fields.key}`;
-        setFormValues((prev) => { 
-          const current = prev[field];
-          const updatedValue = fieldSchema.type === 'array'
-            ? [...(current || []), uploadedUrl]
-            : uploadedUrl
-
-            return { ...prev, [field]: updatedValue };
-        });
-        setTimeout(() => {
-          setUploading(false);
-          setUploadProgress(0);
-        }, 500);
-      })
+      setTimeout(() => {
+        setUploading(false);
+        setUploadProgress(0);
+      }, 500);
     })
     .catch((error) => {
       console.error("Upload failed", error);
-      toast.error("Upload failed.", error?.response?.data);
+      const errMsg = error?.response?.data?.detail || "Falha ao realizar upload pelo proxy de desenvolvimento.";
+      toast.error(errMsg);
       setUploading(false);
       setUploadProgress(0);
-    })
+    });
   };
 
   const isInputModel = modelName.includes("passthrough");
@@ -184,12 +176,11 @@ const RenderField = ({ fieldName, meta, idx, formValues, setFormValues, handleCh
           <input 
             type="text" 
             value={formValues[fieldName] || ''} 
-            readOnly
-            // onChange={(e) => handleChange(fieldName, e.target.value)} 
+            onChange={(e) => handleChange(fieldName, e.target.value)} 
             className="bg-zinc-900/50 text-white text-xs py-2 px-3 rounded-lg border border-white/10 transition-all hover:border-white/20 w-full outline-none focus:border-blue-500/50" 
             placeholder="Add a file or provide an URL" 
           />
-          {/* <input 
+          <input 
             type="file" 
             accept={
               isImageField ? "image/*" : 
@@ -213,7 +204,7 @@ const RenderField = ({ fieldName, meta, idx, formValues, setFormValues, handleCh
             ) : (
               <IoCloudUploadOutline size={16} />
             )}
-          </label> */}
+          </label>
         </div>
         {uploading && (
           <div className="w-full bg-gray-700/70 rounded h-1 overflow-hidden">
@@ -288,7 +279,7 @@ const RenderField = ({ fieldName, meta, idx, formValues, setFormValues, handleCh
               </div>
             </div>
           ))}
-          {/* {imageList.length < (meta.maxItems) && (
+          {imageList.length < (meta.maxItems || 5) && (
             <div>
               <input
                 type="file"
@@ -309,7 +300,7 @@ const RenderField = ({ fieldName, meta, idx, formValues, setFormValues, handleCh
                 )}
               </label>
             </div>
-          )} */}
+          )}
         </div>
       </div>
     );
@@ -448,8 +439,7 @@ const RenderField = ({ fieldName, meta, idx, formValues, setFormValues, handleCh
         {label}
         <textarea
           value={value}
-          readOnly
-          // onChange={(e) => handleChange(fieldName, e.target.value)}
+          onChange={(e) => handleChange(fieldName, e.target.value)}
           placeholder={meta.description || ""}
           className="bg-zinc-900/50 text-white text-xs py-2 px-3 rounded-lg border border-white/10 hover:border-white/20 transition-all w-full outline-none focus:border-blue-500/50"
           rows={6}
