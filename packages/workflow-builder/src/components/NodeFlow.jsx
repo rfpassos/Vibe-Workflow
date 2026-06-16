@@ -28,7 +28,7 @@ import TextGeneration from "./TextNode";
 import ImageGeneration from "./ImageNode";
 import VideoGeneration from "./VideoNode";
 import { setWorkflowIds } from "./WorkflowStore";
-import { apiNodeModels, audioModels, concatModels, imageModels, textModels, videoModels, videoCombinerModels, presets } from "./utility";
+import { apiNodeModels, audioModels, concatModels, imageModels, textModels, videoModels, videoCombinerModels, presets, outputModels } from "./utility";
 import Link from "next/link";
 import RenderField from "./RenderField";
 import PromptConcate from "./PromptConcate";
@@ -42,6 +42,7 @@ import ChatWidget from "./ChatWidget";
 import { AiOutlineAudio } from "react-icons/ai";
 import VideoCombiner from "./VideoCombiner";
 import { useGenerationCost } from "./useGenerationCost";
+import OutputNode from "./OutputNode";
 
 const nodeTypes = {
   textNode: TextGeneration,
@@ -50,7 +51,8 @@ const nodeTypes = {
   audioNode: AudioGeneration,
   concatNode: PromptConcate,
   vidConcatNode: VideoCombiner,
-  apiNode: ApiNode
+  apiNode: ApiNode,
+  outputNode: OutputNode
 }
 
 const initialNodes = [
@@ -140,6 +142,9 @@ const SPECIAL_MODEL_NAMES = {
 const formatName = (id) => id.replace(/-/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 
 const getModelObjStatic = (category, modelId, nodeSchemas) => {
+  if (category === "outputs") {
+    return outputModels.find(m => m.id === modelId) || null;
+  }
   if (category === "api") {
     // We can't easily access filteredApiNodeModels statically without passing it, 
     // but we can compute it on the fly or just return null and let useEffect handle it if needed.
@@ -165,26 +170,37 @@ const processWorkflowData = (workflowData, nodeSchemas, id) => {
   const workflow = workflowData?.data;
   if (!workflow?.nodes) return null;
 
-  const restoredNodes = workflow.nodes.map(n => ({
-    id: n.id,
-    type: n.category === "utility" 
-      ? (n.model === "video-combiner" ? "vidConcatNode" : "concatNode") 
-      : `${n.category}Node`,
-    position: {
-      x: n.position?.x ?? 350,
-      y: n.position?.y ?? 0
-    },
-    data: {
-      nodeSchemas,
-      modelId: n.model,
-      selectedModel: getModelObjStatic(n.category, n.model, nodeSchemas),
-      outputs: n.output_params?.outputs || [],
-      resultUrl: n.output_params?.resultUrl || null,
-      formValues: n.input_params || {},
-      outputHistory: (workflowData.run_history?.[n.id] || [])
-        .sort((a, b) => new Date(a.started_at) - new Date(b.started_at)),
-    }
-  }));
+  const restoredNodes = workflow.nodes.map(n => {
+    const history = (workflowData.run_history?.[n.id] || [])
+      .sort((a, b) => new Date(a.started_at) - new Date(b.started_at));
+    const latestRun = history.length > 0 ? history[history.length - 1] : null;
+    const latestOutputs = latestRun?.result?.outputs || [];
+    const latestResultUrl = latestOutputs[0]?.value || latestRun?.result?.resultUrl || null;
+
+    return {
+      id: n.id,
+      type: n.category === "utility" 
+        ? (n.model === "video-combiner" ? "vidConcatNode" : "concatNode") 
+        : (n.category === "outputs" ? "outputNode" : `${n.category}Node`),
+      position: {
+        x: n.position?.x ?? 350,
+        y: n.position?.y ?? 0
+      },
+      data: {
+        nodeSchemas,
+        modelId: n.model,
+        selectedModel: getModelObjStatic(n.category, n.model, nodeSchemas),
+        outputs: (n.output_params?.outputs && n.output_params.outputs.length > 0)
+          ? n.output_params.outputs
+          : latestOutputs,
+        resultUrl: n.output_params?.resultUrl
+          ? n.output_params.resultUrl
+          : latestResultUrl,
+        formValues: n.input_params || {},
+        outputHistory: history,
+      }
+    };
+  });
 
   const restoredEdges = (workflowData.edges || []).map((e) => {
     const sourceNode = restoredNodes.find(n => n.id === e.source);
@@ -349,26 +365,37 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
     const workflow = workflowData?.data;
     if (!workflow?.nodes) return;
 
-    const restoredNodes = workflow.nodes.map(n => ({
-      id: n.id,
-      type: n.category === "utility" 
-        ? (n.model === "video-combiner" ? "vidConcatNode" : "concatNode") 
-        : `${n.category}Node`,
-      position: {
-        x: n.position?.x ?? 350,
-        y: n.position?.y ?? 0
-      },
-      data: {
-        nodeSchemas,
-        modelId: n.model,
-        selectedModel: getModelObj(n.category, n.model),
-        outputs: n.output_params?.outputs || [],
-        resultUrl: n.output_params?.resultUrl || null,
-        formValues: n.input_params || {},
-        outputHistory: (workflowData.run_history?.[n.id] || [])
-          .sort((a, b) => new Date(a.started_at) - new Date(b.started_at)),
-      }
-    }));
+    const restoredNodes = workflow.nodes.map(n => {
+      const history = (workflowData.run_history?.[n.id] || [])
+        .sort((a, b) => new Date(a.started_at) - new Date(b.started_at));
+      const latestRun = history.length > 0 ? history[history.length - 1] : null;
+      const latestOutputs = latestRun?.result?.outputs || [];
+      const latestResultUrl = latestOutputs[0]?.value || latestRun?.result?.resultUrl || null;
+
+      return {
+        id: n.id,
+        type: n.category === "utility" 
+          ? (n.model === "video-combiner" ? "vidConcatNode" : "concatNode") 
+          : `${n.category}Node`,
+        position: {
+          x: n.position?.x ?? 350,
+          y: n.position?.y ?? 0
+        },
+        data: {
+          nodeSchemas,
+          modelId: n.model,
+          selectedModel: getModelObj(n.category, n.model),
+          outputs: (n.output_params?.outputs && n.output_params.outputs.length > 0)
+            ? n.output_params.outputs
+            : latestOutputs,
+          resultUrl: n.output_params?.resultUrl
+            ? n.output_params.resultUrl
+            : latestResultUrl,
+          formValues: n.input_params || {},
+          outputHistory: history,
+        }
+      };
+    });
 
     const restoredEdges = (workflowData.edges || []).map((e) => {
       const sourceNode = restoredNodes.find(n => n.id === e.source);
@@ -504,6 +531,9 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
 
       if (!connectedEdges.length) return updatedNodes;
 
+      const hasOutputChange = newData.hasOwnProperty('resultUrl') || newData.hasOwnProperty('outputs');
+      if (!hasOutputChange) return updatedNodes;
+
       const resultValue = newData.resultUrl || newData.outputs?.[0]?.value;
       // if (!resultValue) return updatedNodes;
 
@@ -520,7 +550,9 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
           : resultValue;
 
         if (["textInput", "imageInput", "videoInput", "audioInput2", "apiInput"].includes(targetHandle)) {
-          updatedFormValues.prompt = sourceValue;
+          if (node.type !== "outputNode") {
+            updatedFormValues.prompt = sourceValue;
+          }
         }
 
         else if (targetHandle === "textInput4") {
@@ -597,6 +629,8 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
             updatedFormValues[targetHandle] = sourceValue;
           }
         }
+        
+        // outputNode dynamically fetches currentContent, so no prompt propagation required
 
         return {
           ...node,
@@ -671,7 +705,7 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
         const targetNode = nodes.find((n) => n.id === params.target) || {};
         let color = getEdgeColor(params.sourceHandle, params.targetHandle, sourceNode, targetNode);
 
-        if (color === "blue" && targetNode?.type !== "concatNode" && targetNode.type !== "apiNode") {
+        if (color === "blue" && targetNode?.type !== "concatNode" && targetNode.type !== "apiNode" && targetNode.type !== "outputNode") {
           const hasExistingBlueConnection = eds.some(edge => {
             if (edge.target !== params.target) return false;
             // // Allow different handles to coexist even if they are both blue
@@ -741,7 +775,9 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
               }
 
               else if (["textInput", "imageInput", "videoInput", "audioInput2", "apiInput"].includes(params.targetHandle)) {
-                updatedFormValues.prompt = sourceValue || "";
+                if (targetNode.type !== "outputNode") {
+                  updatedFormValues.prompt = sourceValue || "";
+                }
               }
               else if (params.targetHandle === "textInput4") {
                 updatedFormValues.system_prompt = sourceValue || "";
@@ -904,6 +940,7 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
                   else if (targetNode.type === 'videoNode') targetHandle = 'videoInput';
                   else if (targetNode.type === 'audioNode') targetHandle = 'audioInput2';
                   else if (targetNode.type === 'concatNode') targetHandle = 'concatInput';
+                  else if (targetNode.type === 'outputNode') targetHandle = 'textInput';
                 }
 
                 let edgeColor = getEdgeColor(sourceHandle, targetHandle, sourceNode, targetNode);
@@ -1062,7 +1099,7 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
 
       const connectedEdges = edges.filter((e) => e.target === node.id);
       const inputNodes = connectedEdges.map((e) => e.source);
-      const category = node.type === "textNode" ? "text" : node.type === "imageNode" ? "image" : node.type === "videoNode" ? "video" : node.type === "apiNode" ? "api" : node.type === "audioNode" ? "audio" : "utility";
+      const category = node.type === "textNode" ? "text" : node.type === "imageNode" ? "image" : node.type === "videoNode" ? "video" : node.type === "apiNode" ? "api" : node.type === "audioNode" ? "audio" : node.type === "outputNode" ? "outputs" : "utility";
       const isVideoCombiner = node.type === "vidConcatNode";
       const model = node.data?.selectedModel?.id ? node.data?.selectedModel?.id : category === "utility" ? (isVideoCombiner ? "video-combiner" : "prompt-concatenator") : `${category}-passthrough`;
       const modelSchema = nodeSchemas?.categories?.[category]?.models?.[model]?.input_schema?.schemas?.input_data;
@@ -1259,15 +1296,21 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
         }
       }
 
+      let savedOutputs = node.data?.outputs || [];
+      const stringifiedOutputs = JSON.stringify(savedOutputs);
+      if (stringifiedOutputs.length > 5000) {
+        savedOutputs = []; // Omit massive outputs to avoid chk_workflow_data_size SQL violation
+      }
+
       if (node.type === "textNode") {
         output_params = {
-          resultUrl: node.data?.resultUrl || "",
-          outputs: node.data?.outputs || [],
+          resultUrl: (node.data?.resultUrl && node.data.resultUrl.length < 5000) ? node.data.resultUrl : "",
+          outputs: savedOutputs,
         }
       } else if (["imageNode", "videoNode", "audioNode", "apiNode", "concatNode", "vidConcatNode"].includes(node.type)) {
         output_params = {
-          resultUrl: node.data?.resultUrl || null,
-          outputs: node.data?.outputs || [],
+          resultUrl: (node.data?.resultUrl && node.data.resultUrl.length < 5000) ? node.data.resultUrl : null,
+          outputs: savedOutputs,
         }
       }
 
@@ -1745,6 +1788,10 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
         validHandles = ["videoInput7"];
         break;
 
+      case "outputNode":
+        validHandles = ["textInput"];
+        break;
+
       default:
         return true;
     }
@@ -1832,6 +1879,7 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
         apiNode: ["apiInput", "apiInput2", "apiInput3"],
         concatNode: ["concatInput"],
         vidConcatNode: ["videoInput7"],
+        outputNode: ["textInput"],
       };
 
       const sourceHandleColor = handleTypesMap[edgePicker.sourceHandleId];
@@ -1889,7 +1937,7 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
   const getCompatibleNodeTypes = (handleColor, isOutput) => {
     if (isOutput) {
       const compatibilityMap = {
-        blue: ['textNode', 'imageNode', 'videoNode', 'audioNode', 'apiNode', 'concatNode'],
+        blue: ['textNode', 'imageNode', 'videoNode', 'audioNode', 'apiNode', 'concatNode', 'outputNode'],
         green: ['imageNode', 'videoNode', 'apiNode'],
         orange: ['videoNode', 'vidConcatNode'],
         yellow: ['audioNode', 'videoNode']
@@ -2055,6 +2103,7 @@ const NodeFlow = ({ initialNodeSchemas, initialWorkflowData }) => {
     if (node.type === "videoNode") return mapModels(nodeSchemas.categories.video?.models);
     if (node.type === "audioNode") return mapModels(nodeSchemas.categories.audio?.models);
     if (node.type === "apiNode") return filteredApiNodeModels;
+    if (node.type === "outputNode") return outputModels;
     return [];
   };
 

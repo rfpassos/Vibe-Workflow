@@ -703,6 +703,65 @@ export const videoCombinerModels = [
   }
 ];
 
+export const outputModels = [
+  {
+    id: "text-output",
+    name: "Text Output",
+    input_params: {
+      properties: {
+        "prompt": {
+          "description": "Text to display.",
+          "type": "string",
+          "title": "Text",
+          "name": "prompt"
+        }
+      },
+    }
+  },
+  {
+    id: "markdown-output",
+    name: "Markdown Output",
+    input_params: {
+      properties: {
+        "prompt": {
+          "description": "Markdown text to display.",
+          "type": "string",
+          "title": "Markdown",
+          "name": "prompt"
+        }
+      },
+    }
+  },
+  {
+    id: "spreadsheet-output",
+    name: "Spreadsheet Output",
+    input_params: {
+      properties: {
+        "prompt": {
+          "description": "CSV data to display and download.",
+          "type": "string",
+          "title": "CSV Data",
+          "name": "prompt"
+        }
+      },
+    }
+  },
+  {
+    id: "document-output",
+    name: "Document Output",
+    input_params: {
+      properties: {
+        "prompt": {
+          "description": "Document content to download.",
+          "type": "string",
+          "title": "Document Content",
+          "name": "prompt"
+        }
+      },
+    }
+  }
+];
+
 export const apiNodeModels = [
   {
     id: "wavespeed",

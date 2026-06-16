@@ -11,11 +11,12 @@ import {
   textModels,
   audioModels,
   concatModels,
-  videoCombinerModels
+  videoCombinerModels,
+  outputModels
 } from "./utility";
 import { TbArrowMerge } from "react-icons/tb";
 import { RiInputMethodLine } from "react-icons/ri";
-import { LuUpload } from "react-icons/lu";
+import { LuUpload, LuDownload } from "react-icons/lu";
 
 const formatName = (id) => id.replace(/-/g, ' ').split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 const SPECIAL_MODEL_NAMES = {
@@ -32,6 +33,7 @@ const NodesNavbar = ({ addNode, apiNodeModels, filterNodeTypes = null, nodeSchem
 
   const getNodeTypeFromSubmenuId = (id) => {
     if (id === 'inputs') return ['textNode', 'imageNode', 'videoNode', 'audioNode'];
+    if (id === 'outputs') return 'outputNode';
     if (id.includes('text-llms') || id === 'text-llms') return 'textNode';
     if (id === 'concat' || id === 'text-utils' || id === 'utilities') return ['concatNode', 'vidConcatNode'];
     if (id.includes('image')) return 'imageNode';
@@ -97,6 +99,7 @@ const NodesNavbar = ({ addNode, apiNodeModels, filterNodeTypes = null, nodeSchem
     const editVideoModels = videoModels.filter(m => m?.id && !isPassthrough(m) && m.id.includes("edit"));
     const textModelsFiltered = textModels.filter(m => !isPassthrough(m));
     const audioModelsFiltered = audioModels.filter(m => !isPassthrough(m));
+    const outputsModelsFiltered = outputModels;
 
     return {
       inputs: inputsModels,
@@ -110,6 +113,7 @@ const NodesNavbar = ({ addNode, apiNodeModels, filterNodeTypes = null, nodeSchem
       textUtils: utilityModels,
       utilities: utilityModels,
       api: apiNodeModels,
+      outputs: outputsModelsFiltered,
     };
   };
 
@@ -162,12 +166,19 @@ const NodesNavbar = ({ addNode, apiNodeModels, filterNodeTypes = null, nodeSchem
       items: [
         { label: "Api Node", icon: <RiInputMethodLine />, hasSubmenu: true, id: "api-models" },
       ]
+    },
+    {
+      label: "Outputs",
+      items: [
+        { label: "Output Models", icon: <LuDownload />, hasSubmenu: true, id: "outputs" },
+      ]
     }
   ];
 
   const getSubmenuItems = (id) => {
     switch (id) {
       case "inputs": return categorizedModels.inputs.map(m => ({ label: m.name, model: m, type: m.type }));
+      case "outputs": return categorizedModels.outputs.map(m => ({ label: m.name, model: m, type: "outputNode" }));
       case "text-utils": 
       case "utilities": 
         return categorizedModels.utilities.map(m => ({ 
@@ -192,7 +203,7 @@ const NodesNavbar = ({ addNode, apiNodeModels, filterNodeTypes = null, nodeSchem
       inputs,
       generateImage, editImage, upscaleImage, 
       generateVideo, editVideo, 
-      text, audio, textUtils, api 
+      text, audio, textUtils, api, outputs
     } = categorizedModels;
 
     const allModels = [
@@ -206,6 +217,7 @@ const NodesNavbar = ({ addNode, apiNodeModels, filterNodeTypes = null, nodeSchem
       ...audio.map(m => ({ ...m, type: "audioNode" })),
       ...textUtils.map(m => ({ ...m, type: m.id === "video-combiner" ? "vidConcatNode" : "concatNode" })),
       ...apiNodeModels.map(m => ({ ...m, type: "apiNode" })),
+      ...outputs.map(m => ({ ...m, type: "outputNode" })),
     ];
 
     const filtered = allModels.filter(m => m && m.name && m.name.toLowerCase().includes(searchQuery.toLowerCase()));
@@ -435,6 +447,8 @@ const Submenu = ({ activeSubMenu, menuStructure, getSubmenuItems, handleAddNode,
         return <AiOutlineAudio />;
       case "Api Node":
         return <RiInputMethodLine />;
+      case "Output Models":
+        return <LuDownload />;
       default:
         return null;
     }

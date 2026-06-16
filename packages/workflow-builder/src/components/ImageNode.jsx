@@ -410,11 +410,14 @@ const ImageGeneration = ({ id, data, selected }) => {
     if (currentOutput) {
       const img = new Image();
       img.onload = () => {
-        setImageMetadata(prev => ({ 
-          ...prev, 
-          width: img.naturalWidth, 
-          height: img.naturalHeight 
-        }));
+        setImageMetadata(prev => {
+          if (prev.width === img.naturalWidth && prev.height === img.naturalHeight) return prev;
+          return { 
+            ...prev, 
+            width: img.naturalWidth, 
+            height: img.naturalHeight 
+          };
+        });
       };
       img.src = currentOutput;
       
@@ -424,20 +427,35 @@ const ImageGeneration = ({ id, data, selected }) => {
           .then(res => {
             const size = res.headers.get('content-length');
             if (size) {
-              const sizeInMB = (parseInt(size) / (1024 * 1024)).toFixed(2);
-              setImageMetadata(prev => ({ ...prev, size: sizeInMB + ' MB' }));
+              const sizeInMB = (parseInt(size) / (1024 * 1024)).toFixed(2) + ' MB';
+              setImageMetadata(prev => {
+                if (prev.size === sizeInMB) return prev;
+                return { ...prev, size: sizeInMB };
+              });
             } else {
-              setImageMetadata(prev => ({ ...prev, size: null }));
+              setImageMetadata(prev => {
+                if (prev.size === null) return prev;
+                return { ...prev, size: null };
+              });
             }
           })
           .catch(() => {
-            setImageMetadata(prev => ({ ...prev, size: null }));
+            setImageMetadata(prev => {
+              if (prev.size === null) return prev;
+              return { ...prev, size: null };
+            });
           });
       } else {
-        setImageMetadata(prev => ({ ...prev, size: null }));
+        setImageMetadata(prev => {
+          if (prev.size === null) return prev;
+          return { ...prev, size: null };
+        });
       }
     } else {
-      setImageMetadata({ width: 0, height: 0, size: null });
+      setImageMetadata(prev => {
+        if (prev.width === 0 && prev.height === 0 && prev.size === null) return prev;
+        return { width: 0, height: 0, size: null };
+      });
     }
   }, [currentOutput]);
 

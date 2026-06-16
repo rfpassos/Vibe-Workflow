@@ -129,39 +129,6 @@ const UploadNode = ({ id, data, formValues, setFormValues, selectedModel, loadin
       resultUrl = formValues.prompt ? formValues.prompt: "";
     };
 
-    if (acceptType === "image" && resultUrl) {
-      const img = new Image();
-      img.onload = () => {
-        setImageMetadata(prev => ({ 
-          ...prev, 
-          width: img.naturalWidth, 
-          height: img.naturalHeight 
-        }));
-      };
-      img.src = resultUrl;
-      
-      const isExternal = resultUrl.startsWith("http") && !resultUrl.includes("localhost") && !resultUrl.includes("127.0.0.1");
-      if (!isExternal) {
-        fetch(resultUrl, { method: 'HEAD' })
-          .then(res => {
-            const size = res.headers.get('content-length');
-            if (size) {
-              const sizeInMB = (parseInt(size) / (1024 * 1024)).toFixed(2);
-              setImageMetadata(prev => ({ ...prev, size: sizeInMB + ' MB' }));
-            } else {
-              setImageMetadata(prev => ({ ...prev, size: null }));
-            }
-          })
-          .catch(() => {
-            setImageMetadata(prev => ({ ...prev, size: null }));
-          });
-      } else {
-        setImageMetadata(prev => ({ ...prev, size: null }));
-      }
-    } else if (acceptType === "image") {
-      setImageMetadata({ width: 0, height: 0, size: null });
-    }
-    
     // if (!data.formValues) return;
     const incoming = JSON.stringify(prevFormValues.current);
     const current = JSON.stringify(formValues);
@@ -178,6 +145,62 @@ const UploadNode = ({ id, data, formValues, setFormValues, selectedModel, loadin
       });
     }
   }, [formValues, selectedModel, loading, id, data, acceptType]);
+
+  useEffect(() => {
+    if (acceptType !== "image") return;
+
+    const resultUrl = formValues.image_url ? formValues.image_url : null;
+    if (resultUrl) {
+      const img = new Image();
+      img.onload = () => {
+        setImageMetadata(prev => {
+          if (prev.width === img.naturalWidth && prev.height === img.naturalHeight) return prev;
+          return { 
+            ...prev, 
+            width: img.naturalWidth, 
+            height: img.naturalHeight 
+          };
+        });
+      };
+      img.src = resultUrl;
+      
+      const isExternal = resultUrl.startsWith("http") && !resultUrl.includes("localhost") && !resultUrl.includes("127.0.0.1");
+      if (!isExternal) {
+        fetch(resultUrl, { method: 'HEAD' })
+          .then(res => {
+            const size = res.headers.get('content-length');
+            if (size) {
+              const sizeInMB = (parseInt(size) / (1024 * 1024)).toFixed(2) + ' MB';
+              setImageMetadata(prev => {
+                if (prev.size === sizeInMB) return prev;
+                return { ...prev, size: sizeInMB };
+              });
+            } else {
+              setImageMetadata(prev => {
+                if (prev.size === null) return prev;
+                return { ...prev, size: null };
+              });
+            }
+          })
+          .catch(() => {
+            setImageMetadata(prev => {
+              if (prev.size === null) return prev;
+              return { ...prev, size: null };
+            });
+          });
+      } else {
+        setImageMetadata(prev => {
+          if (prev.size === null) return prev;
+          return { ...prev, size: null };
+        });
+      }
+    } else {
+      setImageMetadata(prev => {
+        if (prev.width === 0 && prev.height === 0 && prev.size === null) return prev;
+        return { width: 0, height: 0, size: null };
+      });
+    }
+  }, [formValues?.image_url, acceptType]);
 
   const hasFileUrl = formValues?.image_url || formValues?.video_url || formValues?.audio_url;
   const textareaRef = useRef(null);
