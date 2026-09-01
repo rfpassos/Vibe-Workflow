@@ -402,12 +402,20 @@ const ImageGeneration = ({ id, data, selected }) => {
     ? outputHistory[currentHistoryIndex]?.result?.outputs || []
     : (data.outputs || []);
 
-  const currentOutput = currentOutputList.length > 0
+  const rawOutput = currentOutputList.length > 0
     ? currentOutputList[currentImageIndex]?.value || currentOutputList[0]?.value || data.resultUrl
     : data.resultUrl;
 
+  const currentOutput = typeof rawOutput === "string" && (rawOutput.startsWith("http") || rawOutput.startsWith("data:") || rawOutput.startsWith("/"))
+    ? rawOutput
+    : null;
+
+  const nodeError = data.errorMsg || (!currentOutput && rawOutput
+    ? (typeof rawOutput === "object" && rawOutput?.error ? String(rawOutput.error) : (typeof rawOutput === "string" ? rawOutput : "Generation failed"))
+    : null);
+
   useEffect(() => {
-    if (currentOutput) {
+    if (currentOutput && typeof currentOutput === "string") {
       const img = new Image();
       img.onload = () => {
         setImageMetadata(prev => {
@@ -594,9 +602,9 @@ const ImageGeneration = ({ id, data, selected }) => {
                 <span className="text-[10px] font-bold text-emerald-500 tracking-wider uppercase">Generating...</span>
               </div>
             </div>
-          ) : data.errorMsg ? (
-            <div className="text-red-400 text-xs font-medium p-3 bg-red-500/10 rounded-xl border border-red-500/20 m-3 w-full">
-              {data.errorMsg || "Generation failed"}
+          ) : (data.errorMsg || nodeError) ? (
+            <div className="text-red-400 text-xs font-medium p-3 bg-red-500/10 rounded-xl border border-red-500/20 m-3 w-full break-words">
+              {data.errorMsg || nodeError || "Generation failed"}
             </div>
           ) : currentOutput && !data.isLoading ? (
             <div className="h-full w-full relative group/image">

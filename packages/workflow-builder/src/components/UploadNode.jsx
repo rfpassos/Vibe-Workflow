@@ -150,7 +150,7 @@ const UploadNode = ({ id, data, formValues, setFormValues, selectedModel, loadin
     if (acceptType !== "image") return;
 
     const resultUrl = formValues.image_url ? formValues.image_url : null;
-    if (resultUrl) {
+    if (resultUrl && typeof resultUrl === "string") {
       const img = new Image();
       img.onload = () => {
         setImageMetadata(prev => {

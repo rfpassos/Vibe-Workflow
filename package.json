@@ -8,6 +8,7 @@
         "server"
     ],
     "scripts": {
+        "dev": "npm run dev:app",
         "dev:app": "npm run dev -w client",
         "build:app": "npm run build -w client",
         "build:lib": "npm run build -w packages/workflow-builder",
